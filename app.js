@@ -943,172 +943,324 @@ const totalPedido =
 </p>
     `;
             }
-    // ===============================
-// INVENTARIO DE MATERIALES JANVART
-// ===============================
+    // ==========================================
+// INVENTARIO Y MOVIMIENTOS JANVART
+// ==========================================
 
+// Cargar información guardada
 let inventarioMateriales =
     JSON.parse(localStorage.getItem("inventarioJanvart")) || [];
 
-let indiceMaterialEditando = null;
-
 let historialMovimientos =
     JSON.parse(localStorage.getItem("historialJanvart")) || [];
-  
-  
+
+let indiceMaterialEditando = null;
+
+
+// ==========================================
+// GUARDAR DATOS
+// ==========================================
+
+function guardarInventarioJanvart() {
+    localStorage.setItem(
+        "inventarioJanvart",
+        JSON.stringify(inventarioMateriales)
+    );
+}
+
+function guardarHistorialJanvart() {
+    localStorage.setItem(
+        "historialJanvart",
+        JSON.stringify(historialMovimientos)
+    );
+}
+
+
+// ==========================================
+// REGISTRAR CUALQUIER MOVIMIENTO
+// ==========================================
+
+function registrarMovimientoJanvart(
+    tipo,
+    material,
+    cantidad,
+    valor,
+    motivo
+) {
+
+    const movimiento = {
+        id: Date.now(),
+        tipo: tipo,
+        material: material.nombre,
+        codigo: material.codigo,
+        cantidad: Number(cantidad),
+        unidad: material.unidad,
+        valor: Number(valor) || 0,
+        motivo: motivo,
+        fecha: new Date().toLocaleString("es-CO")
+    };
+
+    historialMovimientos.push(movimiento);
+
+    guardarHistorialJanvart();
+
+    // Si el historial ya está disponible en pantalla,
+    // actualizarlo inmediatamente.
+    if (typeof mostrarHistorial === "function") {
+        mostrarHistorial();
+    }
+}
+
+
+// ==========================================
+// AGREGAR O EDITAR MATERIAL
+// ==========================================
 
 function agregarMaterial() {
 
-    const nombre = document.getElementById("nombreMaterial").value;
-    const codigo = document.getElementById("codigoMaterial").value;
-    const cantidad = Number(
-        document.getElementById("cantidadMaterial").value
-    );
+    const nombre =
+        document.getElementById("nombreMaterial").value.trim();
 
-    const stockMinimo = Number(
-    document.getElementById("stockMinimoMaterial").value
-);
+    const codigo =
+        document.getElementById("codigoMaterial").value.trim();
 
-    const proveedor = document.getElementById("proveedorMaterial").value;
-    const unidad = document.getElementById("unidadMaterial").value;
-    const precio = Number(
-        document.getElementById("precioMaterial").value
-    );
+    const cantidad =
+        Number(document.getElementById("cantidadMaterial").value);
 
-  // Verificar que los datos estén completos
-if (
-    nombre === "" ||
-    codigo === "" ||
-    proveedor === "" ||
-    cantidad <= 0 ||
-    precio <= 0
-) {
-    alert("Por favor, completa todos los datos.");
-    return;
+    const stockMinimo =
+        Number(document.getElementById("stockMinimoMaterial").value);
+
+    const unidad =
+        document.getElementById("unidadMaterial").value;
+
+    const precio =
+        Number(document.getElementById("precioMaterial").value);
+
+    const proveedor =
+        document.getElementById("proveedorMaterial").value.trim();
+
+
+    if (
+        nombre === "" ||
+        codigo === "" ||
+        proveedor === "" ||
+        !Number.isFinite(cantidad) ||
+        cantidad <= 0 ||
+        !Number.isFinite(precio) ||
+        precio <= 0
+    ) {
+        alert("⚠️ Completa correctamente todos los datos.");
+        return;
+    }
+
+
+    const codigoRepetido =
+        inventarioMateriales.some(function(material, indice) {
+
+            return (
+                (material.codigo || "").trim().toUpperCase() ===
+                    codigo.toUpperCase()
+                &&
+                indice !== indiceMaterialEditando
+            );
+
+        });
+
+
+    if (codigoRepetido) {
+        alert("⚠️ Este código ya está registrado.");
+        return;
+    }
+
+
+    // ======================================
+    // MATERIAL NUEVO
+    // ======================================
+
+    if (indiceMaterialEditando === null) {
+
+        const material = {
+            nombre: nombre,
+            codigo: codigo,
+            cantidad: cantidad,
+            stockMinimo: stockMinimo,
+            unidad: unidad,
+            precio: precio,
+            costoUnitario: precio / cantidad,
+            proveedor: proveedor
+        };
+
+        inventarioMateriales.push(material);
+
+        guardarInventarioJanvart();
+
+        // Registrar automáticamente la existencia inicial
+        registrarMovimientoJanvart(
+            "Entrada",
+            material,
+            cantidad,
+            precio,
+            "Registro inicial del material"
+        );
+
+
+    // ======================================
+    // EDITAR MATERIAL
+    // ======================================
+
+    } else {
+
+        const materialAnterior =
+            inventarioMateriales[indiceMaterialEditando];
+
+        materialAnterior.nombre = nombre;
+        materialAnterior.codigo = codigo;
+        materialAnterior.stockMinimo = stockMinimo;
+        materialAnterior.unidad = unidad;
+        materialAnterior.proveedor = proveedor;
+
+        // Editar datos NO genera entrada ni salida.
+        // La cantidad se mantiene para proteger el historial.
+        alert(
+            "ℹ️ Los datos del material fueron actualizados.\n\n" +
+            "Para modificar existencias utiliza Entrada o Salida."
+        );
+
+        guardarInventarioJanvart();
+    }
+
+
+    indiceMaterialEditando = null;
+
+    const boton =
+        document.getElementById("botonAgregarMaterial");
+
+    boton.textContent = "Agregar material";
+
+
+    // Limpiar formulario
+    document.getElementById("nombreMaterial").value = "";
+    document.getElementById("codigoMaterial").value = "";
+    document.getElementById("cantidadMaterial").value = "";
+    document.getElementById("stockMinimoMaterial").value = "";
+    document.getElementById("precioMaterial").value = "";
+    document.getElementById("proveedorMaterial").value = "";
+
+
+    mostrarInventario();
+
+    alert("✅ Información guardada correctamente.");
 }
 
-// Verificar que el código no esté repetido
-const codigoRepetido = inventarioMateriales.some(function(material, indice) {
 
-    return (
-        (material.codigo || "").trim().toUpperCase() ===
-        codigo.trim().toUpperCase()
-        &&
-        indice !== indiceMaterialEditando
-    );
-
-});
-
-if (codigoRepetido) {
-    alert("Este código de material ya está registrado.");
-    return;
-}
-
-// Crear los datos del material
-const costoUnitario = precio / cantidad;
-
-const material = {
-    nombre: nombre,
-    codigo: codigo,
-    cantidad: cantidad,
-    unidad: unidad,
-    precio: precio,
-   costoUnitario: costoUnitario, 
-    proveedor: proveedor,
-    stockMinimo: stockMinimo
-};
-
-// Saber si estamos agregando o editando
-if (indiceMaterialEditando === null) {
-
-    // Material nuevo
-    inventarioMateriales.push(material);
-
-} else {
-
-    // Actualizar el material existente
-    inventarioMateriales[indiceMaterialEditando] = material;
-
-}
-
-// Guardar inventario
-localStorage.setItem(
-    "inventarioJanvart",
-    JSON.stringify(inventarioMateriales)
-);
-
-// Mostrar inventario
-mostrarInventario();
-
-// Terminar modo edición
-indiceMaterialEditando = null;
-
-// Volver el botón a su estado normal
-const boton = document.getElementById("botonAgregarMaterial");
-boton.textContent = "Agregar material";
-
-// Limpiar campos
-document.getElementById("nombreMaterial").value = "";
-document.getElementById("codigoMaterial").value = "";
-document.getElementById("cantidadMaterial").value = "";
-document.getElementById("stockMinimoMaterial").value = "";
-document.getElementById("precioMaterial").value = "";
-document.getElementById("proveedorMaterial").value = "";
-
-}
-
-
-// ===============================
+// ==========================================
 // MOSTRAR INVENTARIO
-// ===============================
+// ==========================================
 
 function mostrarInventario() {
 
-    const tabla = document.getElementById("tablaInventario");
-    const totalMateriales = document.getElementById("totalMateriales");
-totalMateriales.textContent = inventarioMateriales.length;
-const totalStockBajo = document.getElementById("totalStockBajo");
+    const tabla =
+        document.getElementById("tablaInventario");
 
-const valorTotalInventario = inventarioMateriales.reduce(function(total, material) {
+    const totalMateriales =
+        document.getElementById("totalMateriales");
 
-    const costoUnitario =
-        Number.isFinite(material.costoUnitario)
-            ? material.costoUnitario
-            : (material.cantidad > 0 ? material.precio / material.cantidad : 0);
+    const totalStockBajo =
+        document.getElementById("totalStockBajo");
 
-    return total + (material.cantidad * costoUnitario);
+    const valorInventario =
+        document.getElementById("valorInventario");
 
-}, 0);
-const valorInventario = document.getElementById("valorInventario");
 
-valorInventario.textContent =
-    "$" + Math.round(valorTotalInventario).toLocaleString("es-CO") + " COP";
+    if (!tabla) {
+        return;
+    }
 
-const materialesStockBajo = inventarioMateriales.filter(function(material) {
-    return material.cantidad <= material.stockMinimo;
-});
 
-totalStockBajo.textContent = materialesStockBajo.length;
-    
+    if (totalMateriales) {
+        totalMateriales.textContent =
+            inventarioMateriales.length;
+    }
+
+
+    const materialesStockBajo =
+        inventarioMateriales.filter(function(material) {
+
+            return (
+                Number(material.cantidad) <=
+                Number(material.stockMinimo)
+            );
+
+        });
+
+
+    if (totalStockBajo) {
+        totalStockBajo.textContent =
+            materialesStockBajo.length;
+    }
+
+
+    const valorTotalInventario =
+        inventarioMateriales.reduce(function(total, material) {
+
+            const costo =
+                Number(material.costoUnitario) || 0;
+
+            return total +
+                (Number(material.cantidad) * costo);
+
+        }, 0);
+
+
+    if (valorInventario) {
+
+        valorInventario.textContent =
+            "$" +
+            Math.round(valorTotalInventario)
+                .toLocaleString("es-CO") +
+            " COP";
+    }
+
 
     if (inventarioMateriales.length === 0) {
 
-        tabla.innerHTML = `
-            <p>No hay materiales registrados.</p>
-        `;
+        tabla.innerHTML =
+            "<p>📦 No hay materiales registrados.</p>";
 
         return;
     }
-   
 
+
+    mostrarInventarioFiltrado(inventarioMateriales);
+}
+
+
+// ==========================================
+// DIBUJAR TABLA DE INVENTARIO
+// ==========================================
+
+function mostrarInventarioFiltrado(lista) {
+
+    const tabla =
+        document.getElementById("tablaInventario");
+
+    if (!tabla) {
+        return;
+    }
+
+
+    if (lista.length === 0) {
+
+        tabla.innerHTML =
+            "<p>🔎 No se encontraron materiales.</p>";
+
+        return;
+    }
 
 
     let contenido = `
-
         <table border="1">
-
             <thead>
-
                 <tr>
                     <th>Material</th>
                     <th>Código</th>
@@ -1119,27 +1271,29 @@ totalStockBajo.textContent = materialesStockBajo.length;
                     <th>Costo por unidad</th>
                     <th>Valor actual</th>
                     <th>Proveedor</th>
-                    <th>Estado del stock</th>
-                    <th>Acción</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
                 </tr>
-
             </thead>
 
             <tbody>
     `;
 
-    inventarioMateriales.forEach(function(material, indice) {
 
-    const costoPorUnidad =
-        Number.isFinite(material.costoUnitario)
-            ? material.costoUnitario
-            : (material.cantidad > 0 ? material.precio / material.cantidad : 0);
+    lista.forEach(function(material) {
 
-    const valorActual =
-        material.cantidad * costoPorUnidad;
+        const indice =
+            inventarioMateriales.indexOf(material);
 
-    contenido += `
+        const costoUnitario =
+            Number(material.costoUnitario) || 0;
 
+        const valorActual =
+            Number(material.cantidad) *
+            costoUnitario;
+
+
+        contenido += `
             <tr>
 
                 <td>${material.nombre}</td>
@@ -1148,431 +1302,473 @@ totalStockBajo.textContent = materialesStockBajo.length;
 
                 <td>${material.cantidad}</td>
 
-<td>${material.stockMinimo}</td>
+                <td>${material.stockMinimo}</td>
 
-<td>${material.unidad}</td>
+                <td>${material.unidad}</td>
 
                 <td>
-                    $${material.precio.toLocaleString("es-CO")} COP
+                    $${Number(material.precio || 0)
+                        .toLocaleString("es-CO")} COP
                 </td>
- <td>
-    $${costoPorUnidad.toLocaleString("es-CO", {
-        maximumFractionDigits: 2
-    })} por ${material.unidad}
-</td>
 
-<td>
-    $${Math.round(valorActual).toLocaleString("es-CO")} COP
-</td>
+                <td>
+                    $${costoUnitario.toLocaleString(
+                        "es-CO",
+                        {
+                            maximumFractionDigits: 2
+                        }
+                    )}
+                    por ${material.unidad}
+                </td>
 
-<td>${material.proveedor}</td>
-<td>
-    ${
-        material.cantidad <= material.stockMinimo
-            ? "⚠️ Stock bajo"
-            : "🟢 Stock suficiente"
-    }
-</td>
-              <td>
-   <button onclick="editarMaterial(${indice})">
-    ✏️ Editar
-</button>
+                <td>
+                    $${Math.round(valorActual)
+                        .toLocaleString("es-CO")} COP
+                </td>
 
-<button onclick="entradaMaterial(${indice})">
-    📥 Entrada
-</button>
+                <td>${material.proveedor}</td>
 
-<button onclick="salidaMaterial(${indice})">
-    📤 Salida
-</button>
+                <td>
+                    ${
+                        Number(material.cantidad) <=
+                        Number(material.stockMinimo)
 
-<button onclick="eliminarMaterial(${indice})">
-    🗑️ Eliminar
-</button>
-</td>
+                        ? "⚠️ Stock bajo"
+                        : "🟢 Stock suficiente"
+                    }
+                </td>
+
+                <td>
+
+                    <button onclick="editarMaterial(${indice})">
+                        ✏️ Editar
+                    </button>
+
+                    <button onclick="entradaMaterial(${indice})">
+                        📥 Entrada
+                    </button>
+
+                    <button onclick="salidaMaterial(${indice})">
+                        📤 Salida
+                    </button>
+
+                    <button onclick="eliminarMaterial(${indice})">
+                        🗑️ Eliminar
+                    </button>
+
+                </td>
 
             </tr>
-
         `;
-
     });
 
+
     contenido += `
-
             </tbody>
-
         </table>
-
     `;
+
 
     tabla.innerHTML = contenido;
 }
 
- function buscarMaterialInventario() {
 
-    const texto = document
-        .getElementById("buscarInventario")
-        .value
-        .toLowerCase()
-        .trim();
-        
-        const tipoStock =
-    document.getElementById("filtroStockInventario").value;
-        
+// ==========================================
+// BUSCAR Y FILTRAR INVENTARIO
+// ==========================================
 
-   const materialesEncontrados = inventarioMateriales.filter(function(material) {
+function buscarMaterialInventario() {
 
-    const nombre = (material.nombre || "").toLowerCase();
-    const codigo = (material.codigo || "").toLowerCase();
+    const buscador =
+        document.getElementById("buscarInventario");
 
-    const coincideBusqueda =
-        nombre.includes(texto) || codigo.includes(texto);
+    const filtro =
+        document.getElementById("filtroStockInventario");
 
-    const esStockBajo =
-        material.cantidad <= material.stockMinimo;
 
-    const coincideStock =
-        tipoStock === "Todos" ||
-        (tipoStock === "Bajo" && esStockBajo) ||
-        (tipoStock === "Suficiente" && !esStockBajo);
+    const texto =
+        buscador
+            ? buscador.value.toLowerCase().trim()
+            : "";
 
-    return coincideBusqueda && coincideStock;
-});
+    const tipoStock =
+        filtro
+            ? filtro.value
+            : "Todos";
 
-    mostrarInventarioFiltrado(materialesEncontrados);
+
+    const lista =
+        inventarioMateriales.filter(function(material) {
+
+            const nombre =
+                (material.nombre || "").toLowerCase();
+
+            const codigo =
+                (material.codigo || "").toLowerCase();
+
+            const coincideBusqueda =
+                nombre.includes(texto) ||
+                codigo.includes(texto);
+
+            const esStockBajo =
+                Number(material.cantidad) <=
+                Number(material.stockMinimo);
+
+            const coincideStock =
+                tipoStock === "Todos" ||
+                (tipoStock === "Bajo" && esStockBajo) ||
+                (tipoStock === "Suficiente" && !esStockBajo);
+
+            return coincideBusqueda && coincideStock;
+        });
+
+
+    mostrarInventarioFiltrado(lista);
 }
 
 
-function mostrarInventarioFiltrado(lista) {
+const buscarInventario =
+    document.getElementById("buscarInventario");
 
-    const tabla = document.getElementById("tablaInventario");
+const filtroStockInventario =
+    document.getElementById("filtroStockInventario");
 
-    if (lista.length === 0) {
-        tabla.innerHTML = `
-            <p>🔎 No se encontraron materiales.</p>
-        `;
-        return;
-    }
-    let contenido = `
-    <table border="1">
-        <thead>
-            <tr>
-                <th>Material</th>
-                <th>Código</th>
-                <th>Cantidad</th>
-                <th>Stock mínimo</th>
-                <th>Unidad</th>
-                <th>Precio inicial</th>
-                <th>Costo por unidad</th>
-                <th>Valor actual</th>
-                <th>Proveedor</th>
-                <th>Estado del stock</th>
-                <th>Acción</th>
-            </tr>
-        </thead>
-        <tbody>
-`;
-lista.forEach(function(material) {
 
-    const indice = inventarioMateriales.indexOf(material);
+if (buscarInventario) {
 
-    const costoPorUnidad =
-        Number.isFinite(material.costoUnitario)
-            ? material.costoUnitario
-            : (material.cantidad > 0 ? material.precio / material.cantidad : 0);
-            
-            const valorActual =
-    material.cantidad * costoPorUnidad;
-
-    contenido += `
-        <tr>
-            <td>${material.nombre}</td>
-            <td>${material.codigo}</td>
-            <td>${material.cantidad}</td>
-            <td>${material.stockMinimo}</td>
-            <td>${material.unidad}</td>
-
-            <td>
-                $${material.precio.toLocaleString("es-CO")} COP
-            </td>
-
-           <td>
-    $${costoPorUnidad.toLocaleString("es-CO", {
-        maximumFractionDigits: 2
-    })} por ${material.unidad}
-</td>
-
-<td>
-    $${Math.round(valorActual).toLocaleString("es-CO")} COP
-</td>
-
-<td>${material.proveedor}</td>
-
-            <td>
-                ${
-                    material.cantidad <= material.stockMinimo
-                        ? "⚠️ Stock bajo"
-                        : "🟢 Stock suficiente"
-                }
-            </td>
-
-            <td>
-                <button onclick="editarMaterial(${indice})">✏️ Editar</button>
-                <button onclick="entradaMaterial(${indice})">📥 Entrada</button>
-                <button onclick="salidaMaterial(${indice})">📤 Salida</button>
-                <button onclick="eliminarMaterial(${indice})">🗑️ Eliminar</button>
-            </td>
-        </tr>
-    `;
-});
-
-contenido += `
-        </tbody>
-    </table>
-`;
-
-tabla.innerHTML = contenido;
-
-}
-const buscarInventario = document.getElementById("buscarInventario");
-const filtroStockInventario = document.getElementById("filtroStockInventario");
-
-buscarInventario.addEventListener("input", function() {
-    buscarMaterialInventario();
-});
-
-filtroStockInventario.addEventListener("change", function() {
-    buscarMaterialInventario();
-});
-
-// ===============================
-// ELIMINAR MATERIAL
-// ===============================
-
-function eliminarMaterial(indice) {
-
-    inventarioMateriales.splice(indice, 1);
-
-    localStorage.setItem(
-        "inventarioJanvart",
-        JSON.stringify(inventarioMateriales)
+    buscarInventario.addEventListener(
+        "input",
+        buscarMaterialInventario
     );
-
-    mostrarInventario();
-
 }
-// ===============================
+
+
+if (filtroStockInventario) {
+
+    filtroStockInventario.addEventListener(
+        "change",
+        buscarMaterialInventario
+    );
+}
+
+
+// ==========================================
 // EDITAR MATERIAL
-// ===============================
+// ==========================================
 
 function editarMaterial(indice) {
 
-    const material = inventarioMateriales[indice];
+    const material =
+        inventarioMateriales[indice];
+
+    if (!material) {
+        return;
+    }
+
+
     indiceMaterialEditando = indice;
 
-    document.getElementById("nombreMaterial").value = material.nombre;
-    document.getElementById("codigoMaterial").value = material.codigo;
-    document.getElementById("cantidadMaterial").value = material.cantidad;
-    document.getElementById("stockMinimoMaterial").value = material.stockMinimo;
-    document.getElementById("unidadMaterial").value = material.unidad;
-    document.getElementById("precioMaterial").value = material.precio;
-    document.getElementById("proveedorMaterial").value = material.proveedor;
-    const boton = document.getElementById("botonAgregarMaterial");
-boton.textContent = "💾 Guardar cambios";
 
+    document.getElementById("nombreMaterial").value =
+        material.nombre;
+
+    document.getElementById("codigoMaterial").value =
+        material.codigo;
+
+    document.getElementById("cantidadMaterial").value =
+        material.cantidad;
+
+    document.getElementById("stockMinimoMaterial").value =
+        material.stockMinimo;
+
+    document.getElementById("unidadMaterial").value =
+        material.unidad;
+
+    document.getElementById("precioMaterial").value =
+        material.precio;
+
+    document.getElementById("proveedorMaterial").value =
+        material.proveedor;
+
+
+    document.getElementById(
+        "botonAgregarMaterial"
+    ).textContent = "💾 Guardar cambios";
 }
 
 
-// ===============================
+// ==========================================
+// ELIMINAR MATERIAL
+// ==========================================
+
+function eliminarMaterial(indice) {
+
+    const material =
+        inventarioMateriales[indice];
+
+    if (!material) {
+        return;
+    }
+
+
+    const confirmar = confirm(
+        "¿Seguro que deseas eliminar " +
+        material.nombre +
+        " del inventario?\n\n" +
+        "Su historial de movimientos se conservará."
+    );
+
+
+    if (!confirmar) {
+        return;
+    }
+
+
+    inventarioMateriales.splice(indice, 1);
+
+    guardarInventarioJanvart();
+
+    mostrarInventario();
+
+    alert(
+        "🗑️ Material eliminado.\n" +
+        "El historial anterior fue conservado."
+    );
+}
+
+
+// ==========================================
 // ENTRADA DE MATERIAL
-// ===============================
+// ==========================================
 
 function entradaMaterial(indice) {
 
-    const material = inventarioMateriales[indice];
+    const material =
+        inventarioMateriales[indice];
 
-    const cantidadEntrada = Number(
+    if (!material) {
+        return;
+    }
+
+
+    const cantidadEntrada =
+        Number(
+            prompt(
+                "📥 ENTRADA DE MATERIAL\n\n" +
+                "Material: " +
+                material.nombre +
+                "\nDisponible actualmente: " +
+                material.cantidad +
+                " " +
+                material.unidad +
+                "\n\n¿Cuántos " +
+                material.unidad +
+                " deseas agregar?"
+            )
+        );
+
+
+    if (
+        !Number.isFinite(cantidadEntrada) ||
+        cantidadEntrada <= 0
+    ) {
+        alert("⚠️ Ingresa una cantidad válida.");
+        return;
+    }
+
+
+    const motivoEntrada =
         prompt(
-            "¿Cuántos " + material.unidad +
-            " de " + material.nombre +
-            " deseas agregar?"
-        )
-    );
-if (!Number.isFinite(cantidadEntrada) || cantidadEntrada <= 0) {
-    alert("Ingresa una cantidad numérica válida mayor que 0.");
-    return;
-}
-const motivoEntrada = prompt(
-    "Motivo de la entrada:\n\n" +
-    "Ejemplos:\n" +
-    "• Compra a proveedor\n" +
-    "• Devolución\n" +
-    "• Ajuste de inventario"
-);
+            "Motivo de la entrada:\n\n" +
+            "Ejemplo: Compra a proveedor, devolución o ajuste."
+        );
 
-if (motivoEntrada === null || motivoEntrada.trim() === "") {
-    alert("Debes indicar el motivo de la entrada.");
-    return;
-}
-const costoNuevaEntrada = Number(
-    prompt(
-        "¿Cuánto pagaste en total por esta entrada de " +
-        cantidadEntrada + " " + material.unidad + "?"
-    )
-);
 
-if (!Number.isFinite(costoNuevaEntrada) || costoNuevaEntrada < 0) {
-    alert("Ingresa un valor válido para el costo de la entrada.");
-    return;
-}
+    if (
+        motivoEntrada === null ||
+        motivoEntrada.trim() === ""
+    ) {
+        alert("⚠️ Debes indicar el motivo.");
+        return;
+    }
 
-if (!Number.isFinite(material.costoUnitario)) {
+
+    const costoEntrada =
+        Number(
+            prompt(
+                "¿Cuál fue el costo TOTAL de esta entrada?"
+            )
+        );
+
+
+    if (
+        !Number.isFinite(costoEntrada) ||
+        costoEntrada < 0
+    ) {
+        alert("⚠️ Ingresa un costo válido.");
+        return;
+    }
+
+
+    const cantidadAnterior =
+        Number(material.cantidad) || 0;
+
+    const costoAnterior =
+        Number(material.costoUnitario) || 0;
+
+    const valorAnterior =
+        cantidadAnterior * costoAnterior;
+
+    const nuevaCantidad =
+        cantidadAnterior + cantidadEntrada;
+
+    const nuevoValor =
+        valorAnterior + costoEntrada;
+
+
+    material.cantidad =
+        nuevaCantidad;
+
     material.costoUnitario =
-        material.cantidad > 0
-            ? material.precio / material.cantidad
+        nuevaCantidad > 0
+            ? nuevoValor / nuevaCantidad
             : 0;
+
+
+    guardarInventarioJanvart();
+
+
+    registrarMovimientoJanvart(
+        "Entrada",
+        material,
+        cantidadEntrada,
+        costoEntrada,
+        motivoEntrada.trim()
+    );
+
+
+    mostrarInventario();
+
+
+    alert(
+        "✅ Entrada registrada correctamente.\n\n" +
+        "Nuevo stock: " +
+        material.cantidad +
+        " " +
+        material.unidad
+    );
 }
 
-const valorSalida =
-    cantidadSalida * material.costoUnitario;
 
-const valorInventarioAnterior =
-    material.cantidad * material.costoUnitario;
-
-const nuevaCantidad =
-    material.cantidad + cantidadEntrada;
-
-const nuevoValorTotal =
-    valorInventarioAnterior + costoNuevaEntrada;
-
-material.costoUnitario =
-    nuevoValorTotal / nuevaCantidad;
-
-material.cantidad = nuevaCantidad;
-
-// Registrar movimiento en el historial
-const movimiento = {
-    tipo: "Entrada",
-    material: material.nombre,
-    codigo: material.codigo,
-    cantidad: cantidadEntrada,
-    unidad: material.unidad,
-    valor: costoNuevaEntrada,
-    motivo: motivoEntrada.trim(),
-    fecha: new Date().toLocaleString("es-CO")
-};
-
-historialMovimientos.push(movimiento);
-
-alert("Movimientos guardados: " + historialMovimientos.length);
-
-localStorage.setItem(
-    "historialJanvart",
-    JSON.stringify(historialMovimientos)
-);
-
-
-localStorage.setItem(
-    "inventarioJanvart",
-    JSON.stringify(inventarioMateriales)
-);
-
-localStorage.setItem(
-    "inventarioJanvart",
-    JSON.stringify(inventarioMateriales)
-);
-
-mostrarInventario();
-
-mostrarHistorial();
-
-alert("Entrada registrada correctamente.");
-}
-
-// ===============================
+// ==========================================
 // SALIDA DE MATERIAL
-// ===============================
+// ==========================================
 
 function salidaMaterial(indice) {
 
-    const material = inventarioMateriales[indice];
+    const material =
+        inventarioMateriales[indice];
 
-    const cantidadSalida = Number(
+    if (!material) {
+        return;
+    }
+
+
+    const cantidadSalida =
+        Number(
+            prompt(
+                "📤 SALIDA DE MATERIAL\n\n" +
+                "Material: " +
+                material.nombre +
+                "\nDisponible: " +
+                material.cantidad +
+                " " +
+                material.unidad +
+                "\n\n¿Cuántos " +
+                material.unidad +
+                " deseas retirar?"
+            )
+        );
+
+
+    if (
+        !Number.isFinite(cantidadSalida) ||
+        cantidadSalida <= 0
+    ) {
+        alert("⚠️ Ingresa una cantidad válida.");
+        return;
+    }
+
+
+    if (
+        cantidadSalida >
+        Number(material.cantidad)
+    ) {
+        alert(
+            "⚠️ No hay suficiente material disponible."
+        );
+        return;
+    }
+
+
+    const motivoSalida =
         prompt(
-            "¿Cuántos " + material.unidad +
-            " de " + material.nombre +
-            " deseas retirar?"
-        )
+            "Motivo de la salida:\n\n" +
+            "Ejemplo: Producción, daño, muestra o ajuste."
+        );
+
+
+    if (
+        motivoSalida === null ||
+        motivoSalida.trim() === ""
+    ) {
+        alert("⚠️ Debes indicar el motivo.");
+        return;
+    }
+
+
+    const costoUnitario =
+        Number(material.costoUnitario) || 0;
+
+    const valorSalida =
+        cantidadSalida * costoUnitario;
+
+
+    material.cantidad =
+        Number(material.cantidad) -
+        cantidadSalida;
+
+
+    guardarInventarioJanvart();
+
+
+    registrarMovimientoJanvart(
+        "Salida",
+        material,
+        cantidadSalida,
+        valorSalida,
+        motivoSalida.trim()
     );
-  if (!Number.isFinite(cantidadSalida) || cantidadSalida <= 0) {
-    alert("Ingresa una cantidad numérica válida mayor que 0.");
-    return;
-}
-const motivoSalida = prompt(
-    "Motivo de la salida:\n\n" +
-    "Ejemplos:\n" +
-    "• Uso en producción\n" +
-    "• Material dañado\n" +
-    "• Ajuste de inventario"
-);
 
-if (motivoSalida === null || motivoSalida.trim() === "") {
-    alert("Debes indicar el motivo de la salida.");
-    return;
+
+    mostrarInventario();
+
+
+    alert(
+        "✅ Salida registrada correctamente.\n\n" +
+        "Stock restante: " +
+        material.cantidad +
+        " " +
+        material.unidad
+    );
 }
 
-if (cantidadSalida > material.cantidad) {
-    alert("No hay suficiente material disponible.");
-    return;
-}
 
-if (!Number.isFinite(material.costoUnitario)) {
-    material.costoUnitario =
-        material.cantidad > 0
-            ? material.precio / material.cantidad
-            : 0;
-}
-
-const valorSalida =
-    cantidadSalida * material.costoUnitario;
-
-material.cantidad = material.cantidad - cantidadSalida;
-
-// Registrar salida en el historial
-const movimiento = {
-    tipo: "Salida",
-    material: material.nombre,
-    codigo: material.codigo,
-    cantidad: cantidadSalida,
-    unidad: material.unidad,
-    valor: valorSalida,
-    motivo: motivoSalida.trim(),
-    fecha: new Date().toLocaleString("es-CO")
-};
-
-
-historialMovimientos.push(movimiento);
-
-localStorage.setItem(
-    "historialJanvart",
-    JSON.stringify(historialMovimientos)
-);
-
-localStorage.setItem(
-    "inventarioJanvart",
-    JSON.stringify(inventarioMateriales)
-);
+// ==========================================
+// MOSTRAR INVENTARIO AL INICIAR
+// ==========================================
 
 mostrarInventario();
-mostrarHistorial();
-
-alert("Salida registrada correctamente.");
-}
-
-// Mostrar inventario al iniciar
-mostrarInventario();
-
-
 // ========================================
 // JUEGO 1 - COLOREA CON JANVART
 // ========================================
@@ -2620,15 +2816,33 @@ botonIngresarAdmin.addEventListener("click", function() {
     const mensaje =
         document.getElementById("mensajeAccesoAdmin");
 
-    if (claveIngresada === "") {
+  if (claveIngresada === "") {
 
-        mensaje.textContent =
-            "⚠️ Debes ingresar una contraseña.";
+    mensaje.textContent =
+        "⚠️ Debes ingresar una contraseña.";
 
-        return;
-    }
+    return;
+}
 
-    mensaje.textContent = "";
+
+// Clave exclusiva de acceso a JANVART
+const claveCorrecta = "Janvart2026";
+
+
+// Verificar contraseña
+if (claveIngresada !== claveCorrecta) {
+
+    mensaje.textContent =
+        "❌ Contraseña incorrecta.";
+
+    document.getElementById("claveAdmin").value = "";
+
+    return;
+}
+
+
+// Contraseña correcta
+mensaje.textContent = "";
 
     formularioAccesoAdmin.style.display = "none";
 
@@ -4046,3 +4260,1028 @@ opcionesRapidasJanvart.forEach(function(boton) {
     });
 
 });
+// =====================================================
+// EXCEL PROFESIONAL - JANVART
+// =====================================================
+
+function descargarExcelJanvart() {
+
+    // Verificar que la librería Excel esté disponible
+    if (typeof XLSX === "undefined") {
+        alert("⚠️ No se pudo cargar el sistema de Excel. Revisa tu conexión a internet.");
+        return;
+    }
+
+    // Verificar que existan datos
+    if (
+        inventarioMateriales.length === 0 &&
+        historialMovimientos.length === 0
+    ) {
+        alert("⚠️ No hay información para exportar.");
+        return;
+    }
+
+    // Crear libro
+    const libro = XLSX.utils.book_new();
+
+    // =================================================
+    // 1. HOJA RESUMEN
+    // =================================================
+
+    const totalMateriales = inventarioMateriales.length;
+
+    const materialesStockBajo = inventarioMateriales.filter(material =>
+        Number(material.cantidad) <= Number(material.stockMinimo)
+    ).length;
+
+    const valorInventario = inventarioMateriales.reduce(
+        (total, material) => {
+            return total +
+                (
+                    Number(material.cantidad) *
+                    Number(material.costoUnitario || 0)
+                );
+        },
+        0
+    );
+
+    const entradas = historialMovimientos.filter(
+        movimiento => movimiento.tipo === "Entrada"
+    );
+
+    const salidas = historialMovimientos.filter(
+        movimiento => movimiento.tipo === "Salida"
+    );
+
+    const valorEntradas = entradas.reduce(
+        (total, movimiento) =>
+            total + Number(movimiento.valor || 0),
+        0
+    );
+
+    const valorSalidas = salidas.reduce(
+        (total, movimiento) =>
+            total + Number(movimiento.valor || 0),
+        0
+    );
+
+    const datosResumen = [
+        ["JANVART"],
+        ["Pinta tu plan, disfruta el momento"],
+        [""],
+        ["REPORTE GENERAL DE INVENTARIO"],
+        [""],
+        ["Fecha de generación", new Date().toLocaleString("es-CO")],
+        ["Total de materiales", totalMateriales],
+        ["Materiales con stock bajo", materialesStockBajo],
+        ["Valor actual del inventario", valorInventario],
+        ["Total de movimientos", historialMovimientos.length],
+        ["Número de entradas", entradas.length],
+        ["Valor de entradas", valorEntradas],
+        ["Número de salidas", salidas.length],
+        ["Valor de salidas", valorSalidas]
+    ];
+
+    const hojaResumen =
+    XLSX.utils.aoa_to_sheet(datosResumen);
+
+
+// ==========================================
+// DISEÑO PROFESIONAL - RESUMEN JANVART
+// ==========================================
+
+// Ancho de columnas
+hojaResumen["!cols"] = [
+    { wch: 34 },
+    { wch: 26 }
+];
+
+
+// Unir celdas del título y subtítulos
+hojaResumen["!merges"] = [
+    XLSX.utils.decode_range("A1:B1"),
+    XLSX.utils.decode_range("A2:B2"),
+    XLSX.utils.decode_range("A4:B4")
+];
+
+
+// Título principal JANVART
+hojaResumen["A1"].s = {
+    font: {
+        bold: true,
+        sz: 24,
+        color: { rgb: "FFFFFF" }
+    },
+
+    fill: {
+        fgColor: { rgb: "6F42C1" }
+    },
+
+    alignment: {
+        horizontal: "center",
+        vertical: "center"
+    }
+};
+
+
+// Slogan
+hojaResumen["A2"].s = {
+    font: {
+        italic: true,
+        sz: 12,
+        color: { rgb: "FFFFFF" }
+    },
+
+    fill: {
+        fgColor: { rgb: "4D96FF" }
+    },
+
+    alignment: {
+        horizontal: "center",
+        vertical: "center"
+    }
+};
+
+
+// Título del reporte
+hojaResumen["A4"].s = {
+    font: {
+        bold: true,
+        sz: 15,
+        color: { rgb: "FFFFFF" }
+    },
+
+    fill: {
+        fgColor: { rgb: "20C997" }
+    },
+
+    alignment: {
+        horizontal: "center",
+        vertical: "center"
+    }
+};
+
+
+// Altura de filas especiales
+hojaResumen["!rows"] = [];
+
+hojaResumen["!rows"][0] = { hpt: 30 };
+hojaResumen["!rows"][1] = { hpt: 22 };
+hojaResumen["!rows"][3] = { hpt: 25 };
+
+
+// Diseño de indicadores
+for (let fila = 6; fila <= 14; fila++) {
+
+    const celdaTitulo = hojaResumen["A" + fila];
+    const celdaValor = hojaResumen["B" + fila];
+
+    if (celdaTitulo) {
+
+        celdaTitulo.s = {
+            font: {
+                bold: true,
+                color: { rgb: "3D315B" }
+            },
+
+            fill: {
+                fgColor: { rgb: "F2EEFA" }
+            },
+
+            border: {
+                top: {
+                    style: "thin",
+                    color: { rgb: "DDD5EA" }
+                },
+                bottom: {
+                    style: "thin",
+                    color: { rgb: "DDD5EA" }
+                },
+                left: {
+                    style: "thin",
+                    color: { rgb: "DDD5EA" }
+                },
+                right: {
+                    style: "thin",
+                    color: { rgb: "DDD5EA" }
+                }
+            },
+
+            alignment: {
+                vertical: "center"
+            }
+        };
+    }
+
+
+    if (celdaValor) {
+
+        celdaValor.s = {
+            font: {
+                bold: true,
+                color: { rgb: "333333" }
+            },
+
+            fill: {
+                fgColor: { rgb: "FFFFFF" }
+            },
+
+            border: {
+                top: {
+                    style: "thin",
+                    color: { rgb: "DDD5EA" }
+                },
+                bottom: {
+                    style: "thin",
+                    color: { rgb: "DDD5EA" }
+                },
+                left: {
+                    style: "thin",
+                    color: { rgb: "DDD5EA" }
+                },
+                right: {
+                    style: "thin",
+                    color: { rgb: "DDD5EA" }
+                }
+            },
+
+            alignment: {
+                horizontal: "center",
+                vertical: "center"
+            }
+        };
+    }
+}
+
+
+// Formato moneda colombiana
+["B9", "B12", "B14"].forEach(celda => {
+
+    if (hojaResumen[celda]) {
+
+        hojaResumen[celda].z =
+            '"$"#,##0';
+    }
+});
+// ==========================================
+// ALERTA VISUAL DE STOCK - RESUMEN JANVART
+// ==========================================
+
+const celdaStockBajo = hojaResumen["B8"];
+
+if (celdaStockBajo) {
+
+    const cantidadStockBajo =
+        Number(celdaStockBajo.v || 0);
+
+    celdaStockBajo.s.font = {
+        bold: true,
+        color: { rgb: "FFFFFF" }
+    };
+
+    celdaStockBajo.s.alignment = {
+        horizontal: "center",
+        vertical: "center"
+    };
+
+    if (cantidadStockBajo === 0) {
+
+        // Sin alertas de stock
+        celdaStockBajo.s.fill = {
+            fgColor: { rgb: "20C997" }
+        };
+
+    } else {
+
+        // Hay materiales con stock bajo
+        celdaStockBajo.s.fill = {
+            fgColor: { rgb: "E85D75" }
+        };
+    }
+}
+
+    // =================================================
+    // 2. HOJA INVENTARIO ACTUAL
+    // =================================================
+
+    const datosInventario = inventarioMateriales.map(material => {
+
+        const cantidad = Number(material.cantidad || 0);
+        const minimo = Number(material.stockMinimo || 0);
+        const costoUnitario = Number(material.costoUnitario || 0);
+
+        let estado = "DISPONIBLE";
+
+        if (cantidad <= 0) {
+            estado = "AGOTADO";
+        } else if (cantidad <= minimo) {
+            estado = "STOCK BAJO";
+        }
+
+        return {
+            "Código": material.codigo,
+            "Material": material.nombre,
+            "Cantidad actual": cantidad,
+            "Unidad": material.unidad,
+            "Stock mínimo": minimo,
+            "Costo unitario": costoUnitario,
+            "Valor actual": cantidad * costoUnitario,
+            "Proveedor": material.proveedor || "",
+            "Estado": estado
+        };
+    });
+
+   const hojaInventario =
+    XLSX.utils.json_to_sheet(datosInventario);
+
+
+// ==========================================
+// DISEÑO PROFESIONAL - INVENTARIO JANVART
+// ==========================================
+
+// Ancho de columnas
+hojaInventario["!cols"] = [
+    { wch: 15 }, // Código
+    { wch: 28 }, // Material
+    { wch: 16 }, // Cantidad
+    { wch: 15 }, // Unidad
+    { wch: 15 }, // Stock mínimo
+    { wch: 18 }, // Costo unitario
+    { wch: 18 }, // Valor actual
+    { wch: 28 }, // Proveedor
+    { wch: 16 }  // Estado
+];
+
+
+// Congelar visualmente encabezado mediante autofiltro
+hojaInventario["!autofilter"] = {
+    ref: hojaInventario["!ref"]
+};
+
+
+// Encabezados
+const encabezadosInventario = [
+    "A1", "B1", "C1", "D1", "E1",
+    "F1", "G1", "H1", "I1"
+];
+
+encabezadosInventario.forEach(celda => {
+
+    if (hojaInventario[celda]) {
+
+        hojaInventario[celda].s = {
+            font: {
+                bold: true,
+                color: { rgb: "FFFFFF" }
+            },
+
+            fill: {
+                fgColor: { rgb: "6F42C1" }
+            },
+
+            alignment: {
+                horizontal: "center",
+                vertical: "center"
+            },
+
+            border: {
+                top: {
+                    style: "thin",
+                    color: { rgb: "FFFFFF" }
+                },
+                bottom: {
+                    style: "thin",
+                    color: { rgb: "FFFFFF" }
+                },
+                left: {
+                    style: "thin",
+                    color: { rgb: "FFFFFF" }
+                },
+                right: {
+                    style: "thin",
+                    color: { rgb: "FFFFFF" }
+                }
+            }
+        };
+    }
+});
+
+
+// Altura del encabezado
+hojaInventario["!rows"] = [];
+hojaInventario["!rows"][0] = { hpt: 26 };
+
+
+// Formato de las filas de información
+for (let fila = 2; fila <= datosInventario.length + 1; fila++) {
+
+    for (let columna = 0; columna <= 8; columna++) {
+
+        const direccion =
+            XLSX.utils.encode_cell({
+                r: fila - 1,
+                c: columna
+            });
+
+        const celda = hojaInventario[direccion];
+
+        if (!celda) continue;
+
+        celda.s = {
+            border: {
+                top: {
+                    style: "thin",
+                    color: { rgb: "E6E0EE" }
+                },
+                bottom: {
+                    style: "thin",
+                    color: { rgb: "E6E0EE" }
+                },
+                left: {
+                    style: "thin",
+                    color: { rgb: "E6E0EE" }
+                },
+                right: {
+                    style: "thin",
+                    color: { rgb: "E6E0EE" }
+                }
+            },
+
+            alignment: {
+                vertical: "center"
+            }
+        };
+    }
+
+
+    // Cantidades centradas
+    ["C", "D", "E"].forEach(columna => {
+
+        const celda =
+            hojaInventario[columna + fila];
+
+        if (celda) {
+            celda.s.alignment = {
+                horizontal: "center",
+                vertical: "center"
+            };
+        }
+    });
+
+
+    // Moneda colombiana
+    ["F", "G"].forEach(columna => {
+
+        const celda =
+            hojaInventario[columna + fila];
+
+        if (celda) {
+            celda.z = '"$"#,##0';
+        }
+    });
+
+
+    // Estado del inventario
+    const celdaEstado =
+        hojaInventario["I" + fila];
+
+    if (celdaEstado) {
+
+        const estado =
+            String(celdaEstado.v).toUpperCase();
+
+        celdaEstado.s.font = {
+            bold: true,
+            color: { rgb: "FFFFFF" }
+        };
+
+        celdaEstado.s.alignment = {
+            horizontal: "center",
+            vertical: "center"
+        };
+
+
+        if (estado === "DISPONIBLE") {
+
+            celdaEstado.s.fill = {
+                fgColor: { rgb: "20C997" }
+            };
+
+        } else if (estado === "STOCK BAJO") {
+
+            celdaEstado.s.fill = {
+                fgColor: { rgb: "F4B942" }
+            };
+
+        } else if (estado === "AGOTADO") {
+
+            celdaEstado.s.fill = {
+                fgColor: { rgb: "E85D75" }
+            };
+        }
+    }
+}
+
+    // =================================================
+    // 3. HOJA TODOS LOS MOVIMIENTOS
+    // =================================================
+
+    function prepararMovimientos(lista) {
+
+        return lista.map(movimiento => ({
+            "Fecha y hora": movimiento.fecha,
+            "Tipo": movimiento.tipo,
+            "Código": movimiento.codigo,
+            "Material": movimiento.material,
+            "Cantidad": Number(movimiento.cantidad || 0),
+            "Unidad": movimiento.unidad,
+            "Valor": Number(movimiento.valor || 0),
+            "Motivo": movimiento.motivo
+        }));
+    }
+
+    const hojaMovimientos =
+    XLSX.utils.json_to_sheet(
+        prepararMovimientos(historialMovimientos)
+    );
+
+
+// ==========================================
+// DISEÑO PROFESIONAL - MOVIMIENTOS JANVART
+// ==========================================
+
+hojaMovimientos["!cols"] = [
+    { wch: 23 }, // Fecha y hora
+    { wch: 13 }, // Tipo
+    { wch: 16 }, // Código
+    { wch: 28 }, // Material
+    { wch: 14 }, // Cantidad
+    { wch: 14 }, // Unidad
+    { wch: 18 }, // Valor
+    { wch: 38 }  // Motivo
+];
+
+
+// Filtros
+hojaMovimientos["!autofilter"] = {
+    ref: hojaMovimientos["!ref"]
+};
+
+
+// Encabezados
+for (let columna = 0; columna <= 7; columna++) {
+
+    const direccion =
+        XLSX.utils.encode_cell({
+            r: 0,
+            c: columna
+        });
+
+    const celda = hojaMovimientos[direccion];
+
+    if (!celda) continue;
+
+    celda.s = {
+        font: {
+            bold: true,
+            color: { rgb: "FFFFFF" }
+        },
+
+        fill: {
+            fgColor: { rgb: "6F42C1" }
+        },
+
+        alignment: {
+            horizontal: "center",
+            vertical: "center"
+        },
+
+        border: {
+            top: {
+                style: "thin",
+                color: { rgb: "FFFFFF" }
+            },
+            bottom: {
+                style: "thin",
+                color: { rgb: "FFFFFF" }
+            },
+            left: {
+                style: "thin",
+                color: { rgb: "FFFFFF" }
+            },
+            right: {
+                style: "thin",
+                color: { rgb: "FFFFFF" }
+            }
+        }
+    };
+}
+
+
+// Altura del encabezado
+hojaMovimientos["!rows"] = [];
+hojaMovimientos["!rows"][0] = { hpt: 26 };
+
+
+// Filas de movimientos
+for (
+    let fila = 2;
+    fila <= historialMovimientos.length + 1;
+    fila++
+) {
+
+    // Bordes generales
+    for (let columna = 0; columna <= 7; columna++) {
+
+        const direccion =
+            XLSX.utils.encode_cell({
+                r: fila - 1,
+                c: columna
+            });
+
+        const celda = hojaMovimientos[direccion];
+
+        if (!celda) continue;
+
+        celda.s = {
+            border: {
+                top: {
+                    style: "thin",
+                    color: { rgb: "E6E0EE" }
+                },
+                bottom: {
+                    style: "thin",
+                    color: { rgb: "E6E0EE" }
+                },
+                left: {
+                    style: "thin",
+                    color: { rgb: "E6E0EE" }
+                },
+                right: {
+                    style: "thin",
+                    color: { rgb: "E6E0EE" }
+                }
+            },
+
+            alignment: {
+                vertical: "center"
+            }
+        };
+    }
+
+
+    // Centrar tipo, código, cantidad y unidad
+    ["B", "C", "E", "F"].forEach(columna => {
+
+        const celda =
+            hojaMovimientos[columna + fila];
+
+        if (celda) {
+            celda.s.alignment = {
+                horizontal: "center",
+                vertical: "center"
+            };
+        }
+    });
+
+
+    // Valor en pesos
+    const celdaValor =
+        hojaMovimientos["G" + fila];
+
+    if (celdaValor) {
+        celdaValor.z = '"$"#,##0';
+    }
+
+
+    // Colorear Entrada / Salida
+    const celdaTipo =
+        hojaMovimientos["B" + fila];
+
+    if (celdaTipo) {
+
+        const tipo =
+            String(celdaTipo.v).toUpperCase();
+
+        celdaTipo.s.font = {
+            bold: true,
+            color: { rgb: "FFFFFF" }
+        };
+
+        celdaTipo.s.alignment = {
+            horizontal: "center",
+            vertical: "center"
+        };
+
+        if (tipo === "ENTRADA") {
+
+            celdaTipo.s.fill = {
+                fgColor: { rgb: "20C997" }
+            };
+
+        } else if (tipo === "SALIDA") {
+
+            celdaTipo.s.fill = {
+                fgColor: { rgb: "E85D75" }
+            };
+        }
+    }
+}
+
+   // =================================================
+// 4. HOJA ENTRADAS
+// =================================================
+
+const hojaEntradas =
+    XLSX.utils.json_to_sheet(
+        prepararMovimientos(entradas)
+    );
+
+
+// =================================================
+// 5. HOJA SALIDAS
+// =================================================
+
+const hojaSalidas =
+    XLSX.utils.json_to_sheet(
+        prepararMovimientos(salidas)
+    );
+
+
+// =================================================
+// DISEÑO PROFESIONAL - ENTRADAS Y SALIDAS JANVART
+// =================================================
+
+function aplicarDisenoMovimientosJanvart(
+    hoja,
+    cantidadRegistros,
+    tipoHoja
+) {
+
+    // Ancho de columnas
+    hoja["!cols"] = [
+        { wch: 23 }, // Fecha y hora
+        { wch: 13 }, // Tipo
+        { wch: 16 }, // Código
+        { wch: 28 }, // Material
+        { wch: 14 }, // Cantidad
+        { wch: 14 }, // Unidad
+        { wch: 18 }, // Valor
+        { wch: 38 }  // Motivo
+    ];
+
+
+    // Filtros
+    if (hoja["!ref"]) {
+        hoja["!autofilter"] = {
+            ref: hoja["!ref"]
+        };
+    }
+
+
+    // Encabezados
+    for (let columna = 0; columna <= 7; columna++) {
+
+        const direccion =
+            XLSX.utils.encode_cell({
+                r: 0,
+                c: columna
+            });
+
+        const celda = hoja[direccion];
+
+        if (!celda) continue;
+
+        celda.s = {
+            font: {
+                bold: true,
+                color: { rgb: "FFFFFF" }
+            },
+
+            fill: {
+                fgColor: { rgb: "6F42C1" }
+            },
+
+            alignment: {
+                horizontal: "center",
+                vertical: "center"
+            },
+
+            border: {
+                top: {
+                    style: "thin",
+                    color: { rgb: "FFFFFF" }
+                },
+                bottom: {
+                    style: "thin",
+                    color: { rgb: "FFFFFF" }
+                },
+                left: {
+                    style: "thin",
+                    color: { rgb: "FFFFFF" }
+                },
+                right: {
+                    style: "thin",
+                    color: { rgb: "FFFFFF" }
+                }
+            }
+        };
+    }
+
+
+    // Altura del encabezado
+    hoja["!rows"] = [];
+    hoja["!rows"][0] = { hpt: 26 };
+
+
+    // Filas con información
+    for (
+        let fila = 2;
+        fila <= cantidadRegistros + 1;
+        fila++
+    ) {
+
+        // Bordes de todas las celdas
+        for (let columna = 0; columna <= 7; columna++) {
+
+            const direccion =
+                XLSX.utils.encode_cell({
+                    r: fila - 1,
+                    c: columna
+                });
+
+            const celda = hoja[direccion];
+
+            if (!celda) continue;
+
+            celda.s = {
+                border: {
+                    top: {
+                        style: "thin",
+                        color: { rgb: "E6E0EE" }
+                    },
+                    bottom: {
+                        style: "thin",
+                        color: { rgb: "E6E0EE" }
+                    },
+                    left: {
+                        style: "thin",
+                        color: { rgb: "E6E0EE" }
+                    },
+                    right: {
+                        style: "thin",
+                        color: { rgb: "E6E0EE" }
+                    }
+                },
+
+                alignment: {
+                    vertical: "center"
+                }
+            };
+        }
+
+
+        // Centrar columnas
+        ["B", "C", "E", "F"].forEach(columna => {
+
+            const celda =
+                hoja[columna + fila];
+
+            if (celda) {
+                celda.s.alignment = {
+                    horizontal: "center",
+                    vertical: "center"
+                };
+            }
+        });
+
+
+        // Formato pesos colombianos
+        const celdaValor =
+            hoja["G" + fila];
+
+        if (celdaValor) {
+            celdaValor.z = '"$"#,##0';
+        }
+
+
+        // Color de Entrada / Salida
+        const celdaTipo =
+            hoja["B" + fila];
+
+        if (celdaTipo) {
+
+            celdaTipo.s.font = {
+                bold: true,
+                color: { rgb: "FFFFFF" }
+            };
+
+            celdaTipo.s.alignment = {
+                horizontal: "center",
+                vertical: "center"
+            };
+
+            if (tipoHoja === "Entrada") {
+
+                celdaTipo.s.fill = {
+                    fgColor: { rgb: "20C997" }
+                };
+
+            } else if (tipoHoja === "Salida") {
+
+                celdaTipo.s.fill = {
+                    fgColor: { rgb: "E85D75" }
+                };
+            }
+        }
+    }
+}
+
+
+// Aplicar diseño a ENTRADAS
+aplicarDisenoMovimientosJanvart(
+    hojaEntradas,
+    entradas.length,
+    "Entrada"
+);
+
+
+// Aplicar diseño a SALIDAS
+aplicarDisenoMovimientosJanvart(
+    hojaSalidas,
+    salidas.length,
+    "Salida"
+);
+
+
+    // =================================================
+    // AGREGAR HOJAS AL LIBRO
+    // =================================================
+
+    XLSX.utils.book_append_sheet(
+        libro,
+        hojaResumen,
+        "Resumen"
+    );
+
+    XLSX.utils.book_append_sheet(
+        libro,
+        hojaInventario,
+        "Inventario actual"
+    );
+
+    XLSX.utils.book_append_sheet(
+        libro,
+        hojaMovimientos,
+        "Movimientos"
+    );
+
+    XLSX.utils.book_append_sheet(
+        libro,
+        hojaEntradas,
+        "Entradas"
+    );
+
+    XLSX.utils.book_append_sheet(
+        libro,
+        hojaSalidas,
+        "Salidas"
+    );
+
+    // =================================================
+    // NOMBRE AUTOMÁTICO
+    // =================================================
+
+    const hoy = new Date();
+
+    const dia =
+        String(hoy.getDate()).padStart(2, "0");
+
+    const mes =
+        String(hoy.getMonth() + 1).padStart(2, "0");
+
+    const anio =
+        hoy.getFullYear();
+
+    const nombreArchivo =
+        `JANVART_Control_Inventario_${dia}-${mes}-${anio}.xlsx`;
+
+    // Descargar
+    XLSX.writeFile(libro, nombreArchivo);
+}
+
+
+// =====================================================
+// BOTÓN DESCARGAR EXCEL
+// =====================================================
+
+const botonDescargarExcel =
+    document.getElementById("botonDescargarExcel");
+
+if (botonDescargarExcel) {
+
+    botonDescargarExcel.addEventListener(
+        "click",
+        descargarExcelJanvart
+    );
+}
