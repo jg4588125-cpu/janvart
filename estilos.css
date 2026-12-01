@@ -2185,6 +2185,18 @@ button:active {
 html {
     scroll-behavior: smooth;
 }
+/* =========================================
+   POSICIÓN DE SECCIONES AL USAR EL MENÚ
+   ========================================= */
+
+#inicio,
+#seccion-catalogo,
+#experiencias,
+#zona-creativa,
+#contacto,
+#administracion {
+    scroll-margin-top: 90px;
+}
 /* ===== IDENTIDAD PRINCIPAL JANVART ===== */
 
 .identidad-janvart {
@@ -3236,5 +3248,75 @@ nav {
         padding: 10px 5px;
         font-size: 12px;
         white-space: normal;
+    }
+}
+/* =========================================
+   EXPORTAR EXCEL - JANVART
+   ========================================= */
+
+.acciones-historial-janvart {
+    margin: 25px 0;
+    padding: 22px;
+    text-align: center;
+    background: linear-gradient(
+        135deg,
+        rgba(111, 66, 193, 0.08),
+        rgba(32, 201, 151, 0.08)
+    );
+    border: 1px solid rgba(111, 66, 193, 0.18);
+    border-radius: 18px;
+}
+
+.boton-excel-janvart {
+    border: none;
+    border-radius: 12px;
+    padding: 13px 24px;
+
+    font-size: 15px;
+    font-weight: 700;
+
+    color: white;
+    background: linear-gradient(
+        135deg,
+        #6f42c1,
+        #4d96ff,
+        #20c997
+    );
+
+    cursor: pointer;
+
+    box-shadow: 0 6px 16px rgba(111, 66, 193, 0.22);
+
+    transition:
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.boton-excel-janvart:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 9px 20px rgba(111, 66, 193, 0.30);
+}
+
+.boton-excel-janvart:active {
+    transform: translateY(0);
+}
+
+.texto-excel-janvart {
+    margin: 10px 0 0;
+    font-size: 13px;
+    color: #666;
+}
+
+/* Adaptación para celular */
+
+@media (max-width: 650px) {
+
+    .acciones-historial-janvart {
+        padding: 18px 12px;
+    }
+
+    .boton-excel-janvart {
+        width: 100%;
+        padding: 14px 12px;
     }
 }
